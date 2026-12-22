@@ -166,7 +166,7 @@ var (
 //
 // Negotiation order:
 //   1) zstd + trained dict, if client opts in via the special header
-//      X-Compression-Dict: webbeds-json-v1 (out-of-band, since no IETF
+//      X-Compression-Dict: example-json-v1 (out-of-band, since no IETF
 //      content coding token covers "dict-bound zstd" outside RFC 9842
 //      dcz scope).
 //   2) zstd plain, if Accept-Encoding contains zstd.
@@ -178,7 +178,7 @@ func CompressJSON(body []byte, ae, dictHint string) ([]byte, string, bool) {
         return body, "", false
     }
     ae = strings.ToLower(ae)
-    if dictHint == "webbeds-json-v1" && strings.Contains(ae, "zstd") {
+    if dictHint == "example-json-v1" && strings.Contains(ae, "zstd") {
         return encodeZstd(body, true), "zstd", true // signal dict via separate header
     }
     if strings.Contains(ae, "zstd") {
@@ -214,7 +214,7 @@ func encodeZstd(body []byte, withDict bool) []byte {
 //           r.Header.Get("X-Compression-Dict"))
 //       if ok {
 //           w.Header().Set("Content-Encoding", ce)
-//           if ce == "zstd" && r.Header.Get("X-Compression-Dict") == "webbeds-json-v1" {
+//           if ce == "zstd" && r.Header.Get("X-Compression-Dict") == "example-json-v1" {
 //               w.Header().Set("X-Compression-Dict-Id", "74717759")
 //           }
 //       }
@@ -260,7 +260,7 @@ spec-compliant path; it requires the 40-byte `dcz` framing
 Server signals the dictionary on its first response:
 ```
 HTTP/2 200 OK
-Use-As-Dictionary: match="/api/v*/*.json", id="webbeds-json-v1"
+Use-As-Dictionary: match="/api/v*/*.json", id="example-json-v1"
 Cache-Control: public, max-age=31536000, immutable
 Vary: accept-encoding, available-dictionary
 ```
@@ -426,9 +426,9 @@ for ae in 'identity' 'gzip' 'br' 'zstd' 'gzip, br, zstd'; do
   echo
 done
 
-# 2. Dictionary-coded path (out-of-band Webbeds header).
+# 2. Dictionary-coded path (out-of-band custom header).
 curl -sI -H 'Accept-Encoding: zstd' \
-        -H 'X-Compression-Dict: webbeds-json-v1' \
+        -H 'X-Compression-Dict: example-json-v1' \
         "$URL" | grep -iE 'content-encoding|x-compression-dict-id|vary'
 # Expect:
 #   Content-Encoding: zstd
@@ -437,7 +437,7 @@ curl -sI -H 'Accept-Encoding: zstd' \
 
 # 3. Round-trip a real response.
 curl -s -H 'Accept-Encoding: zstd' \
-        -H 'X-Compression-Dict: webbeds-json-v1' \
+        -H 'X-Compression-Dict: example-json-v1' \
         "$URL" -o /tmp/resp.zst
 zstd -d -D origin/zstd-dict.bin -c /tmp/resp.zst | jq . | head -10
 
@@ -516,7 +516,7 @@ corpus of API response shapes. Before deploying it:
   ```
   If any are present, retrain with sanitized samples.
 - **Same-origin only** (RFC 9842 §2.1). The dictionary is bound to the
-  Webbeds API origin; do not share it with other domains.
+  API origin it was trained on; do not share it with other domains.
 - **Brotli quality >= 5 / zstd level >= 3** when paired with a dictionary
   (agent Section 5.4.2). We use zstd level 3; complies.
 - **Pre-compute, never compress on demand against an attacker-controlled
